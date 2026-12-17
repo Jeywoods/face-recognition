@@ -1,0 +1,15 @@
+﻿fastapi
+uvicorn[standard]
+python-multipart
+pydantic
+numpy
+opencv-python
+pillow
+onnxruntime
+insightface
+streamlit
+requests
+litserve
+
+pymilvus[milvus-lite]==3.0.4
+milvus-lite==3.2.2

@@ -1,0 +1,87 @@
+services:
+  detection_service:
+    build:
+      context: .
+      dockerfile: detection_service/Dockerfile
+    container_name: detection_service
+    ports:
+      - "8001:8001"
+    volumes:
+      - insightface_models:/root/.insightface
+    networks:
+      - face_network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  recognition_service:
+    build:
+      context: .
+      dockerfile: recognition_service/Dockerfile
+    container_name: recognition_service
+    ports:
+      - "8002:8002"
+    volumes:
+      - insightface_models:/root/.insightface
+    networks:
+      - face_network
+    depends_on:
+      detection_service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  main_api:
+    build:
+      context: .
+      dockerfile: main_api/Dockerfile
+    container_name: main_api
+    ports:
+      - "8000:8000"
+    environment:
+      DETECTION_URL: http://detection_service:8001/detect
+      RECOGNITION_URL: http://recognition_service:8002/recognize
+    volumes:
+      - ./data:/app/data
+    networks:
+      - face_network
+    depends_on:
+      detection_service:
+        condition: service_healthy
+      recognition_service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  web_interface:
+    build:
+      context: .
+      dockerfile: web_interface/Dockerfile
+    container_name: web_interface
+    ports:
+      - "8501:8501"
+    environment:
+      API_URL: http://main_api:8000
+    networks:
+      - face_network
+    depends_on:
+      main_api:
+        condition: service_healthy
+
+volumes:
+  insightface_models:
+
+networks:
+  face_network:
+    driver: bridge
